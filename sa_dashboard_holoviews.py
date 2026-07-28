@@ -4,6 +4,7 @@
 
 import argparse
 import holoviews as hv
+import numpy as np
 import panel as pn
 import xarray as xr
 from glob import glob
@@ -54,13 +55,13 @@ def subset_of_dataset(this_sensor_catalog, x_range, point_threshold, y_offset, s
     paths = get_paths_in_time_range(this_sensor_catalog, t0, t1)
     plot_title_str = f'SA{this_sensor_catalog["sensor"].values[0]}'
     if len(paths) == 0:
-        return hv.Curve(([], []), 'time', 'ADC').opts(ylabel='ADC reading [volts]') # TODO: relabel this for mask_and_scale unavailable.
+        return hv.Curve(([], []), 'time', 'ADC').opts(ylabel='ADC reading [volts]')
     multi_ds = [load_xr_dataset(p) for p in paths]
     ds = xr.concat(multi_ds, dim='time', data_vars='all')
     ds = ds.sortby('time')
     
     ds = ds.sel(time=slice(t0, t1))
-    curve = hv.Curve((ds['time'], (ds['ADC'] + y_offset)), 'time', 'ADC', label=plot_title_str).opts(ylabel='ADC reading [volts]',
+    curve = hv.Curve((ds['time'], (ds['ADC'] + y_offset)), 'time', 'ADC', label=plot_title_str).opts(ylabel=f'ADC reading [{ds.ADC.attrs['units']}]',
                                                     color=tab10_colors[f'SA{this_sensor_catalog["sensor"].values[0]}'],
                                                     visible=show_tick)
     if ds.ADC.shape[0] > point_threshold:
