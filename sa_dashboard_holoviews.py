@@ -159,7 +159,7 @@ if __name__ == '__main__':
             get_line_color=[0, 0, 0],
         )
 
-        view_state = pdk.ViewState(latitude=sa_locations['latitude'].mean(), longitude=sa_locations['longitude'].mean(),
+        view_state = pdk.ViewState(latitude=np.nanmean(sa_locations['latitude'].values), longitude=np.nanmean(sa_locations['longitude'].values),
                                    zoom=8, bearing=0, pitch=0)
 
         r = pdk.Deck(
