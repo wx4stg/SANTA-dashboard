@@ -17,6 +17,18 @@ import pydeck as pdk
 hv.extension('bokeh', inline=True)
 pn.extension(notifications=True, sizing_mode='stretch_width')
 
+def remove_bokeh_logo(plot, element):
+    plot.state.toolbar.logo = None
+
+import holoviews.plotting.bokeh.plot as _hvplot
+_orig_merge_tools = _hvplot.merge_tools
+def _merge_tools_nologo(*args, **kwargs):
+    tb = _orig_merge_tools(*args, **kwargs)
+    tb.logo = None
+    return tb
+_hvplot.merge_tools = _merge_tools_nologo
+
+dt_dE = dict()
 
 tab10_colors = {
     'SA1' : '#1f77b4',
@@ -55,15 +67,15 @@ def subset_of_dataset(this_sensor_catalog, x_range, point_threshold, y_offset, s
     paths = get_paths_in_time_range(this_sensor_catalog, t0, t1)
     plot_title_str = f'SA{this_sensor_catalog["sensor"].values[0]}'
     if len(paths) == 0:
-        return hv.Curve(([], []), 'time', 'ADC').opts(ylabel='ADC reading [volts]')
+        return hv.Curve(([], []), 'time', 'ADC').opts(ylabel='ADC reading [volts]', hooks=[remove_bokeh_logo])
     multi_ds = [load_xr_dataset(p) for p in paths]
     ds = xr.concat(multi_ds, dim='time', data_vars='all')
     ds = ds.sortby('time')
     
     ds = ds.sel(time=slice(t0, t1))
     curve = hv.Curve((ds['time'], (ds['ADC'] + y_offset)), 'time', 'ADC', label=plot_title_str).opts(ylabel=f'ADC reading [{ds.ADC.attrs['units']}]',
-                                                    color=tab10_colors[f'SA{this_sensor_catalog["sensor"].values[0]}'],
-                                                    visible=show_tick)
+                                                    color=tab10_colors[f'SA{this_sensor_catalog["sensor"].values[0]}'], tools=['xbox_select'],
+                                                    visible=show_tick, hooks=[remove_bokeh_logo])
     if ds.ADC.shape[0] > point_threshold:
         return downsample1d(curve, algorithm='lttb', dynamic=False)
     return curve
@@ -104,6 +116,9 @@ if __name__ == '__main__':
 
     args = parser.parse_args()
     all_rawfiles = sorted(glob(f'{args.input_path}/*/sensor_*/processed/*.nc'))
+    if len(all_rawfiles) == 0:
+            print('no data available!')
+            exit()
     data_catalog = pd.DataFrame({'path' : all_rawfiles})
     data_catalog['sensor'] = data_catalog['path'].str.extract(r'SA(\d+)_', expand=False).astype(int)
     ts = data_catalog['path'].str.extract(r'(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})', expand=False)
