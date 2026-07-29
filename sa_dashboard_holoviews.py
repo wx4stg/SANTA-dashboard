@@ -148,13 +148,15 @@ if __name__ == '__main__':
 
     def build_map_view(_):
         data_cat_in_range = data_catalog[(data_catalog['dt'] >= dt_range_input.value[0]) & (data_catalog['dt'] <= dt_range_input.value[1])]
-        unique_sa = data_cat_in_range.groupby('sensor').first().reset_index()
         sa_locations = pd.DataFrame(columns=['sensor', 'latitude', 'longitude'])
-        if unique_sa.empty:
-            return pn.pane.Markdown("### No sensors have data in this window")
-        for i, row in unique_sa.iterrows():
-            ds = load_xr_dataset(row['path'])
-            sa_locations.loc[i] = [row['sensor'], ds.lat.data, ds.lon.data]
+        for sensor_id, group in data_cat_in_range.groupby('sensor'):
+            for _, row in group.iterrows():
+                ds = xr.open_dataset(row['path'], chunks='auto')
+                lat, lon = float(ds.lat.data), float(ds.lon.data)
+                if not (np.isnan(lat) or np.isnan(lon)):
+                    sa_locations.loc[len(sa_locations)] = [int(sensor_id), lat, lon]
+                    break
+        sa_locations['sensor'] = sa_locations['sensor'].astype(int)
         sa_locations['color_hex'] = sa_locations['sensor'].apply(lambda x: tab10_colors[f'SA{x}'])
         sa_locations['color'] = sa_locations['color_hex'].apply(lambda x: [int(x[i:i+2], 16) for i in (1, 3, 5)])
         sa_locations['coordinates'] = sa_locations.apply(lambda row: [row['longitude'], row['latitude']], axis=1)
